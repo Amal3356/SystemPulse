@@ -1,0 +1,29 @@
+name: Windows build
+on: [push, pull_request, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.*'
+          arch: win64_msvc2022_64
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: cmake -S . -B build
+      - run: cmake --build build --config Release
+      - run: ctest --test-dir build -C Release --output-on-failure
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item build/src/app/Release/SystemPulse.exe dist/
+          windeployqt --release dist/SystemPulse.exe
+          dotnet publish tools/sensor-bridge -c Release -r win-x64 --self-contained -o dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SystemPulse-windows-x64
+          path: dist
